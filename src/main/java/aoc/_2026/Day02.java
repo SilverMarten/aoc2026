@@ -23,8 +23,6 @@ public class Day02 {
 
     private static final String INPUT_TXT = "input/Day02.txt";
 
-    //    private static final String TEST_INPUT_TXT = "testInput/Day02.txt";
-
 
 
     public static void main(String[] args) {
