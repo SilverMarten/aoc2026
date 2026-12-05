@@ -7,7 +7,6 @@ import java.util.Map.Entry;
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.LoggerFactory;
 
-import aoc.Coordinate;
 import aoc.FileUtils;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -55,12 +54,12 @@ public class Day01 {
         log.info(resultMessage, part1(lines));
 
         // PART 2
-        resultMessage = "{}";
+        resultMessage = "If you multiply the three least common IDs together you get: {}";
 
         log.info("Part 2:");
         log.setLevel(Level.DEBUG);
 
-        expectedTestResult = 1_234_567_890;
+        expectedTestResult = 193_050;
         testResult = part2(testLines);
 
         log.info("Should be {}", expectedTestResult);
@@ -104,12 +103,27 @@ public class Day01 {
 
     /**
      * 
+     * What do you get if you multiply together the three IDs which appear the
+     * least often?
+     * 
      * @param lines The lines read from the input.
      * @return The value calculated for part 2.
      */
     private static long part2(final List<String> lines) {
 
-        return -1;
+        var cardinality = CollectionUtils.getCardinalityMap(lines);
+
+        log.debug("{}", cardinality);
+
+        return cardinality.entrySet()
+                          .stream()
+                          .sorted(Comparator.comparing(Entry<String, Integer>::getValue))
+                          .limit(3)
+                          .map(Entry::getKey)
+                          .peek(log::debug)
+                          .mapToLong(Long::valueOf)
+                          .reduce(Math::multiplyExact)
+                          .orElse(-1);
     }
 
 }
