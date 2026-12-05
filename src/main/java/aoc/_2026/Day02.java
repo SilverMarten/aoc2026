@@ -3,6 +3,7 @@ package aoc._2026;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.LoggerFactory;
 
 import aoc.FileUtils;
@@ -28,7 +29,7 @@ public class Day02 {
 
     public static void main(String[] args) {
 
-        var resultMessage1 = "Starting at a red waypoint, the robot would travel: {}";
+        var resultMessage = "Starting at a red waypoint, the robot would travel: {}";
 
         log.info("Part 1:");
         log.setLevel(Level.DEBUG);
@@ -41,7 +42,7 @@ public class Day02 {
             var testResult = part1(testLine);
 
             log.info("Should be {}", expectedTestResult);
-            log.info(resultMessage1, testResult);
+            log.info(resultMessage, testResult);
 
             if (testResult != expectedTestResult)
                 log.error("The test result doesn't match the expected value.");
@@ -50,26 +51,29 @@ public class Day02 {
 
         // Read the real file
         List<String> lines = FileUtils.readFile(INPUT_TXT);
-        log.info(resultMessage1, part1(lines.getFirst()));
+        log.info(resultMessage, part1(lines.getFirst()));
 
         // PART 2
-        var resultMessage2 = "{}";
 
         log.info("Part 2:");
         log.setLevel(Level.DEBUG);
-        /*
-        expectedTestResult = 1_234_567_890;
-        testResult = part2(testLines);
-        
-        log.info("Should be {}", expectedTestResult);
-        log.info(resultMessage, testResult);
-        
-        if (testResult != expectedTestResult)
-            log.error("The test result doesn't match the expected value.");
-        */
+
+        expectedTestResults = Map.of("rybryb", 32L,
+                                     "vrvbvg", 33L,
+                                     "groovyyoyo", 55L,
+                                     "roygbvroygbvroygbv", 103L);
+        expectedTestResults.forEach((testLine, expectedTestResult) -> {
+            var testResult = part2(testLine);
+
+            log.info("Should be {}", expectedTestResult);
+            log.info(resultMessage, testResult);
+
+            if (testResult != expectedTestResult)
+                log.error("The test result doesn't match the expected value.");
+        });
         log.setLevel(Level.INFO);
 
-        log.info(resultMessage2, part2(lines));
+        log.info(resultMessage, part2(lines.getFirst()));
     }
 
 
@@ -78,7 +82,7 @@ public class Day02 {
      * Starting at a red waypoint, what distance would the program cause the
      * robot to travel?
      * 
-     * @param line The single line read from the input.
+     * @param program The single line read from the input.
      * @return The value calculated for part 1.
      */
     private static long part1(final String program) {
@@ -107,13 +111,45 @@ public class Day02 {
 
 
     /**
+     * Starting at a red waypoint, what distance would the rearranged program
+     * cause the robot to travel?
      * 
-     * @param lines The lines read from the input.
+     * @param program The single line read from the input.
      * @return The value calculated for part 2.
      */
-    private static long part2(final List<String> lines) {
+    private static long part2(final String program) {
+        var pattern = "roygbvroygbv";
 
-        return -1;
+        var cardinalityMap = CollectionUtils.getCardinalityMap(program.chars().mapToObj(c -> Character.valueOf((char) c)).toList());
+
+        int index = 0;
+        long distance = 0;
+        StringBuilder result = new StringBuilder();
+        int instructionsRemaining = program.length();
+        while (instructionsRemaining-- > 0) {
+            int nextDistance = 6;
+            do {
+                // Find the next furthest available character
+                var nextChar = pattern.charAt(index + nextDistance);
+                if (cardinalityMap.getOrDefault(nextChar, 0) > 0) {
+                    // Decrease the count
+                    cardinalityMap.merge(nextChar, -1, Integer::sum);
+                    // Increment the distance
+                    distance += nextDistance;
+                    // Log the character
+                    result.append(nextChar);
+                    // Reset the index
+                    index = (index + nextDistance) % 6;
+                    // Stop checking
+                    break;
+                } else {
+                    nextDistance--;
+                }
+            } while (nextDistance > 0);
+        }
+        log.debug(result.toString());
+
+        return distance;
     }
 
 }
