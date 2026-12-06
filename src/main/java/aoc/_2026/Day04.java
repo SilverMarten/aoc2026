@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.slf4j.LoggerFactory;
 
 import aoc.FileUtils;
@@ -195,27 +196,29 @@ public class Day04 {
         // Calling findMinInstructions would take a very long time; 2.5 minutes for the test data...
 
         // Repeat an increasing number of characters to see if it matches the rest of the line
+        /*
         var barcodeLength = barcode.length();
         for (int instructions = 1; instructions < barcodeLength; instructions++) {
             //            String line = barcode.substring(0, instructions);
-
+        
             // Split the string into chunks
             var chunks = slice(barcode, instructions);
             log.debug("{}", chunks);
-
+        
             Queue<String> linesToCheck = new ArrayDeque<>();
-
+        
             linesToCheck.offer(barcode.substring(0, instructions));
-
+        
             while (!linesToCheck.isEmpty()) {
                 var line = linesToCheck.poll();
                 if (chunks.stream().allMatch(chunk -> barcodesMatch(line, chunk))) {
                     // If there are question marks
-                    if (line.indexOf('?') >= 0) {
+                    var questionMark = line.indexOf('?');
+                    if (questionMark >= 0) {
                         // Replace the first one with all colours and re-queue the line
                         "roygbv".chars()
                                 .mapToObj(c -> Character.valueOf((char) c))
-                                .forEach(c -> linesToCheck.offer(line.replaceFirst("\\?", c.toString())));
+                                .forEach(c -> linesToCheck.offer(Strings.CS.replaceOnce(line, "?", c.toString())));
                     }
                     // Otherwise, it is a match to all chunks
                     else {
@@ -224,7 +227,49 @@ public class Day04 {
                     }
                 }
             }
+        
+        }
+        */
+        // Nope
 
+        var barcodeLength = barcode.length();
+        for (int instructions = 1; instructions < barcodeLength; instructions++) {
+            String line = barcode.substring(0, instructions);
+
+            // Compare the characters one at a time
+//            if (barcodesMatch(line, barcode))
+//                return instructions;
+
+            // Still have to do something about the question marks...
+
+            // Replace the Nth index of a question mark with a character and re-test it
+            int questionMarks = StringUtils.countMatches(line, '?');
+            int questionMarkIndex = 1;
+            String colours = "roygbv";
+            Queue<String> linesToTest = new ArrayDeque<>();
+            linesToTest.offer(line);
+            while (!linesToTest.isEmpty()) {
+                var testLine = linesToTest.poll();
+
+                // For each colour
+                for (int colourIndex = 0; colourIndex < colours.length(); colourIndex++) {
+
+                    // Replace the first question mark with the next colour
+                    var replacedLine = testLine.replaceFirst("\\?", "" + colours.charAt(colourIndex));
+                    if (barcodesMatch(replacedLine, barcode)) {
+                        // If there are no more question marks, it's a match
+                        if (replacedLine.indexOf('?') < 0) {
+                            log.debug("{} works", replacedLine);
+                            return instructions;
+                        } else {
+                            // If not, re-queue it
+                            linesToTest.offer(replacedLine);
+                        }
+                    }
+
+                }
+
+            }
         }
 
         return barcodeLength;
@@ -258,28 +303,28 @@ public class Day04 {
 
 
     /**
-     * Compare two barcodes to see if they match. A question mark matches any
-     * character in the other string in the same position.
+     * Compare a line of instructions to a barcode to see if they match. A
+     * question mark matches any character in the other string in the same
+     * position.
      * 
-     * @param b1 The barcode to compare to <code>b2</code>.
-     * @param b2 The barcode to compare to <code>b1</code>.
-     * @return <code>true</code> if the barcodes match each other;
-     *         <code>false</code> otherwise.
+     * @param line The line of instructions to compare to <code>barcode</code>.
+     * @param barcode The barcode to compare to <code>line</code>.
+     * @return <code>true</code> if the instructions are a match for the
+     *         barcode; <code>false</code> otherwise.
      */
-    private static boolean barcodesMatch(String b1, String b2) {
-        // If they are identical, just return true
-        if (b1.equals(b2))
-            return true;
+    private static boolean barcodesMatch(String line, String barcode) {
+        int barcodeLength = barcode.length();
+        int instructions = line.length();
 
-        // Check each character
-        int minLength = Math.min(b1.length(), b2.length());
-        for (int index = 0; index < minLength; index++) {
-            var b1Char = b1.charAt(index);
-            var b2Char = b2.charAt(index);
+        for (int index = 0; index < barcodeLength; index++) {
+            var lineChar = line.charAt(index % instructions);
+            var barcodeChar = barcode.charAt(index);
             // If the characters don't match, and neither are question marks, return false
-            if (!(b1Char == b2Char || b1Char == '?' || b2Char == '?'))
+            if (!(lineChar == barcodeChar || lineChar == '?' || barcodeChar == '?')) {
                 return false;
+            }
         }
+
         return true;
 
     }
