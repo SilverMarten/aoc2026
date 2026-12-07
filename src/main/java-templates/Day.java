@@ -12,7 +12,7 @@ import ch.qos.logback.classic.LoggerContext;
 /**
  * https://adventofcode.com/2026/day/${day}
  * 
- * @author Paul Cormier
+ * @author Paul Isnor
  *
  */
 public class Day${day} {
