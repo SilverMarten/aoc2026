@@ -1,0 +1,5 @@
+The light with ID 1 goes at coordinates 47,30.
+The light with ID 2 goes at coordinates 29,59.
+The light with ID 3 goes at coordinates 56,35.
+
+The light with ID 2026 goes at coordinates #2(-2x, -5y) => (27,54).
