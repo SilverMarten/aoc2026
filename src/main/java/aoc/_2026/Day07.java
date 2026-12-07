@@ -2,10 +2,11 @@ package aoc._2026;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +23,8 @@ import ch.qos.logback.classic.LoggerContext;
  *
  */
 public class Day07 {
+
+    private static final String SHOVEL = "SHOVEL";
 
     private static final Logger log = ((LoggerContext) LoggerFactory.getILoggerFactory()).getLogger(Day07.class);
 
@@ -60,18 +63,6 @@ public class Day07 {
         resultMessage = "The coordinates of the X are: {}";
 
         log.info("Part 2:");
-        //        log.setLevel(Level.DEBUG);
-        //
-        //        //        expectedTestResult = 1_234_567_890;
-        //        testResult = part2(testLines);
-        //
-        //        log.info("Should be {}", expectedTestResult);
-        //        log.info(resultMessage, testResult);
-        //
-        //        if (!expectedTestResult.equals(testResult))
-        //            log.error("The test result doesn't match the expected value.");
-        //
-        //        log.setLevel(Level.INFO);
 
         log.info(resultMessage, part2(lines));
     }
@@ -86,96 +77,114 @@ public class Day07 {
      */
     private static Coordinate part1(final List<String> lines) {
 
+        Map<String, Coordinate> locations = computeCoordinates(lines);
+
+        log.debug("{}", locations);
+
+        return locations.get(SHOVEL);
+    }
+
+
+
+    /**
+     * Given a list of relative locations, compute all locations needed to find
+     * "SHOVEL."
+     * 
+     * @param lines The lines to parse for location information
+     * @return A map of found locations.
+     */
+    private static Map<String, Coordinate> computeCoordinates(final List<String> lines) {
+        // Names of coordinates to be computed
+        Set<String> names = lines.stream()
+                                 .map(line -> line.substring(0, line.indexOf(' ')))
+                                 .collect(Collectors.toSet());
+
         // Map of named points
         Map<String, Coordinate> locations = new HashMap<>();
 
         // Queue of lines to be processed
-        Queue<String> linesToBeProcessed = new ArrayDeque<>(lines);
+        Queue<String> linesToBeProcessed = new ArrayDeque<>();
 
-        // For each line
-        while (!linesToBeProcessed.isEmpty()) {
+        Queue<String> nextLinesToBeProcessed = new ArrayDeque<>(lines);
+        int lastTime = 0;
+        while (!nextLinesToBeProcessed.isEmpty()) {
+            // Watch for no progress since the last pass
+            if (lastTime == nextLinesToBeProcessed.size())
+                break;
+            
+            lastTime = nextLinesToBeProcessed.size();
+            linesToBeProcessed.addAll(nextLinesToBeProcessed);
+            nextLinesToBeProcessed.clear();
+            
+            // For each line
+            while (!linesToBeProcessed.isEmpty()) {
 
-            // Determine the type (how many named points are there?)
-            switch (linesToBeProcessed.poll()) {
+                // Determine the type (how many named points are there?)
+                switch (linesToBeProcessed.poll()) {
 
-                // Named location
-                case String line when line.matches("[A-Z]+ is at [0-9,]+") -> {
-                    log.debug("Named location: {}", line);
-                    String locationName = line.substring(0, line.indexOf(' '));
-                    String[] coordinates = line.substring(line.indexOf("at ") + 3).split(",");
-                    var location = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
+                    // Named location
+                    case String line when line.matches("[A-Z]+ is at [0-9,]+") -> {
+                        log.debug("Named location: {}", line);
+                        String locationName = line.substring(0, line.indexOf(' '));
+                        String[] coordinates = line.substring(line.indexOf("at ") + 3).split(",");
+                        var location = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
 
-                    // Stop when we know where SHOVEL is
-                    if ("SHOVEL".equals(locationName))
-                        return location;
-                    else
                         locations.put(locationName, location);
-                }
+                    }
 
-                // Relative position
-                case String line when line.matches("[A-Z]+ is [0-9,+-]+ from [A-Z]+") -> {
-                    log.trace("Relative position: {}", line);
+                    // Relative position
+                    case String line when line.matches("[A-Z]+ is [0-9,+-]+ from [A-Z]+") -> {
+                        log.trace("Relative position: {}", line);
 
-                    // Is the other point known?
-                    String otherLocationName = line.substring(line.indexOf("from ") + 5);
-                    if (locations.containsKey(otherLocationName)) {
-                        String locationName = line.substring(0, line.indexOf(' '));
-                        String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
-                        var offset = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
+                        // Is the other point known?
+                        String otherLocationName = line.substring(line.indexOf("from ") + 5);
+                        if (locations.containsKey(otherLocationName)) {
+                            String locationName = line.substring(0, line.indexOf(' '));
+                            String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
+                            var offset = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
 
-                        var location = locations.get(otherLocationName).translate(offset);
-                        // Stop when we know where SHOVEL is
-                        if ("SHOVEL".equals(locationName))
-                            return location;
-                        else
+                            var location = locations.get(otherLocationName).translate(offset);
                             locations.put(locationName, location);
 
-                    } else {
-                        log.debug("Could not find {}", otherLocationName);
-                        // Re-queue the line to be processed later
-                        linesToBeProcessed.offer(line);
+                        } else if (names.contains(otherLocationName)) {
+                            log.debug("Could not find {}", otherLocationName);
+                            // Re-queue the line to be processed later
+                            nextLinesToBeProcessed.offer(line);
+                        }
                     }
-                }
 
-                // Midpoint
-                case String line when line.matches("[A-Z]+ is between [A-Z]+ and [A-Z]+") -> {
-                    log.trace("Midpoint: {}", line);
+                    // Midpoint
+                    case String line when line.matches("[A-Z]+ is between [A-Z]+ and [A-Z]+") -> {
+                        log.trace("Midpoint: {}", line);
 
-                    // Are the two points known?
-                    String otherLocationName1 = line.substring(line.indexOf("between ") + 8, line.indexOf(" and "));
-                    String otherLocationName2 = line.substring(line.indexOf("and ") + 4);
-                    if (locations.containsKey(otherLocationName1) && locations.containsKey(otherLocationName2)) {
-                        String locationName = line.substring(0, line.indexOf(' '));
-                        var location1 = locations.get(otherLocationName1);
-                        var location2 = locations.get(otherLocationName2);
+                        // Are the two points known?
+                        String otherLocationName1 = line.substring(line.indexOf("between ") + 8, line.indexOf(" and "));
+                        String otherLocationName2 = line.substring(line.indexOf("and ") + 4);
+                        if (locations.containsKey(otherLocationName1) && locations.containsKey(otherLocationName2)) {
+                            String locationName = line.substring(0, line.indexOf(' '));
+                            var location1 = locations.get(otherLocationName1);
+                            var location2 = locations.get(otherLocationName2);
 
-                        var r1 = location1.getRow();
-                        var r2 = location2.getRow();
-                        var c1 = location1.getColumn();
-                        var c2 = location2.getColumn();
-                        var location = Coordinate.of(Math.min(r1, r2) + Math.abs(r1 - r2) / 2, Math.min(c1, c2) + Math.abs(c1 - c2) / 2);
-
-                        // Stop when we know where SHOVEL is
-                        if ("SHOVEL".equals(locationName))
-                            return location;
-                        else
+                            var r1 = location1.getRow();
+                            var r2 = location2.getRow();
+                            var c1 = location1.getColumn();
+                            var c2 = location2.getColumn();
+                            var location = Coordinate.of(Math.min(r1, r2) + Math.abs(r1 - r2) / 2,
+                                                         Math.min(c1, c2) + Math.abs(c1 - c2) / 2);
 
                             locations.put(locationName, location);
-                    } else {
-                        log.debug("Could not find {} and {}", otherLocationName1, otherLocationName2);
-                        // Re-queue the line to be processed later
-                        linesToBeProcessed.offer(line);
+                        } else if (names.contains(otherLocationName1) && names.contains(otherLocationName2)) {
+                            log.debug("Could not find {} and {}", otherLocationName1, otherLocationName2);
+                            // Re-queue the line to be processed later
+                            nextLinesToBeProcessed.offer(line);
+                        }
                     }
-                }
 
-                default -> log.warn("Line is not correctly formatted.");
+                    default -> log.warn("Line is not correctly formatted.");
+                }
             }
         }
-
-        log.debug("{}", locations);
-
-        log.error("Could not determine the location of SHOVEL.");
-        return null;
+        return locations;
     }
 
 
@@ -189,88 +198,9 @@ public class Day07 {
     private static Coordinate part2(final List<String> lines) {
 
         // Map of named points
-        Map<String, Coordinate> locations = new HashMap<>();
+        Map<String, Coordinate> locations = computeCoordinates(lines);
 
-        // Queue of lines to be processed
-        Queue<String> linesToBeProcessed = new ArrayDeque<>(lines);
-
-        // For each line
-        search: while (!linesToBeProcessed.isEmpty()) {
-
-            // Determine the type (how many named points are there?)
-            switch (linesToBeProcessed.poll()) {
-
-                // Named location
-                case String line when line.matches("[A-Z]+ is at [0-9,]+") -> {
-                    log.debug("Named location: {}", line);
-                    String locationName = line.substring(0, line.indexOf(' '));
-                    String[] coordinates = line.substring(line.indexOf("at ") + 3).split(",");
-                    var location = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
-
-                    locations.put(locationName, location);
-                    // Stop when we know where SHOVEL is
-                    if ("SHOVEL".equals(locationName))
-                        break search;
-                }
-
-                // Relative position
-                case String line when line.matches("[A-Z]+ is [0-9,+-]+ from [A-Z]+") -> {
-                    log.trace("Relative position: {}", line);
-
-                    // Is the other point known?
-                    String otherLocationName = line.substring(line.indexOf("from ") + 5);
-                    if (locations.containsKey(otherLocationName)) {
-                        String locationName = line.substring(0, line.indexOf(' '));
-                        String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
-                        var offset = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
-
-                        var location = locations.get(otherLocationName).translate(offset);
-                        locations.put(locationName, location);
-                        // Stop when we know where SHOVEL is
-                        if ("SHOVEL".equals(locationName))
-                            break search;
-
-                    } else {
-                        log.debug("Could not find {}", otherLocationName);
-                        // Re-queue the line to be processed later
-                        linesToBeProcessed.offer(line);
-                    }
-                }
-
-                // Midpoint
-                case String line when line.matches("[A-Z]+ is between [A-Z]+ and [A-Z]+") -> {
-                    log.trace("Midpoint: {}", line);
-
-                    // Are the two points known?
-                    String otherLocationName1 = line.substring(line.indexOf("between ") + 8, line.indexOf(" and "));
-                    String otherLocationName2 = line.substring(line.indexOf("and ") + 4);
-                    if (locations.containsKey(otherLocationName1) && locations.containsKey(otherLocationName2)) {
-                        String locationName = line.substring(0, line.indexOf(' '));
-                        var location1 = locations.get(otherLocationName1);
-                        var location2 = locations.get(otherLocationName2);
-
-                        var r1 = location1.getRow();
-                        var r2 = location2.getRow();
-                        var c1 = location1.getColumn();
-                        var c2 = location2.getColumn();
-                        var location = Coordinate.of(Math.min(r1, r2) + Math.abs(r1 - r2) / 2, Math.min(c1, c2) + Math.abs(c1 - c2) / 2);
-
-                        locations.put(locationName, location);
-                        // Stop when we know where SHOVEL is
-                        if ("SHOVEL".equals(locationName))
-                            break search;
-                    } else {
-                        log.debug("Could not find {} and {}", otherLocationName1, otherLocationName2);
-                        // Re-queue the line to be processed later
-                        linesToBeProcessed.offer(line);
-                    }
-                }
-
-                default -> log.warn("Line is not correctly formatted.");
-            }
-        }
-
-        log.info("These are the found locations:\n{}", locations);
+        log.debug("These are the found locations:\n{}", locations);
 
         int minRow = Integer.MAX_VALUE;
         int minColumn = Integer.MAX_VALUE;
@@ -284,12 +214,14 @@ public class Day07 {
             maxColumn = Math.max(maxColumn, location.getColumn());
         }
 
-        log.atInfo().setMessage("Here is the map from ({},{}) to ({},{}):\n{}")
+        log.atInfo().setMessage("The map would be contain {} locations and be from ({},{}) to ({},{}).")
+           //        .setMessage("Here is the map from ({},{}) to ({},{}):\n{}")
+           .addArgument(locations.size())
            .addArgument(minRow)
            .addArgument(minColumn)
            .addArgument(maxRow)
            .addArgument(maxColumn)
-           .addArgument(Coordinate.printMap(minRow, minColumn, maxRow, maxColumn, new HashSet<>(locations.values())))
+           //           .addArgument(Coordinate.printMap(minRow, minColumn, maxRow, maxColumn, new HashSet<>(locations.values())))
            .log();
 
         return null;
