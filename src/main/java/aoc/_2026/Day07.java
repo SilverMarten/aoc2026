@@ -1,6 +1,7 @@
 package aoc._2026;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +65,7 @@ public class Day07 {
 
         log.info("Part 2:");
 
+        log.setLevel(Level.DEBUG);
         log.info(resultMessage, part2(lines));
     }
 
@@ -99,7 +101,7 @@ public class Day07 {
                                  .map(line -> line.substring(0, line.indexOf(' ')))
                                  .collect(Collectors.toSet());
 
-        log.debug("There are {} names.", names.size());
+        log.debug("There are {} names initially.", names.size());
 
         // Map of named points
         Map<String, Coordinate> locations = new HashMap<>();
@@ -138,18 +140,27 @@ public class Day07 {
                     case String line when line.matches("[A-Z]+ is [0-9,+-]+ from [A-Z]+") -> {
                         log.trace("Relative position: {}", line);
 
+                        String locationName = line.substring(0, line.indexOf(' '));
                         // Is the other point known?
                         String otherLocationName = line.substring(line.indexOf("from ") + 5);
+                        names.add(otherLocationName);
                         if (locations.containsKey(otherLocationName)) {
-                            String locationName = line.substring(0, line.indexOf(' '));
                             String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
                             var offset = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
 
                             var location = locations.get(otherLocationName).translate(offset);
                             locations.put(locationName, location);
 
-                        } else if (names.contains(otherLocationName)) {
-                            log.debug("Could not find {}", otherLocationName);
+                        }
+                        // But the reverse is also true
+                        else if (locations.containsKey(locationName)) {
+                            String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
+                            var offset = Coordinate.of(-Integer.parseInt(coordinates[0]), -Integer.parseInt(coordinates[1]));
+
+                            var location = locations.get(locationName).translate(offset);
+                            locations.put(otherLocationName, location);
+                        } else {
+                            log.trace("Could not find {}", otherLocationName);
                             // Re-queue the line to be processed later
                             nextLinesToBeProcessed.offer(line);
                         }
@@ -159,11 +170,13 @@ public class Day07 {
                     case String line when line.matches("[A-Z]+ is between [A-Z]+ and [A-Z]+") -> {
                         log.trace("Midpoint: {}", line);
 
-                        // Are the two points known?
+                        String locationName = line.substring(0, line.indexOf(' '));
+                        // Are the other two points known?
                         String otherLocationName1 = line.substring(line.indexOf("between ") + 8, line.indexOf(" and "));
                         String otherLocationName2 = line.substring(line.indexOf("and ") + 4);
+                        names.add(otherLocationName1);
+                        names.add(otherLocationName2);
                         if (locations.containsKey(otherLocationName1) && locations.containsKey(otherLocationName2)) {
-                            String locationName = line.substring(0, line.indexOf(' '));
                             var location1 = locations.get(otherLocationName1);
                             var location2 = locations.get(otherLocationName2);
 
@@ -175,8 +188,23 @@ public class Day07 {
                                                          Math.min(c1, c2) + Math.abs(c1 - c2) / 2);
 
                             locations.put(locationName, location);
-                        } else if (names.contains(otherLocationName1) && names.contains(otherLocationName2)) {
-                            log.debug("Could not find {} and {}", otherLocationName1, otherLocationName2);
+                        }
+                        // Only two of the locations need to be known to calculate the other
+                        else if (locations.containsKey(locationName) &&
+                                 (locations.containsKey(otherLocationName1) || locations.containsKey(otherLocationName2))) {
+                            var location1 = locations.get(locationName);
+                            var location2 = locations.getOrDefault(otherLocationName1, locations.get(otherLocationName2));
+
+                            var r1 = location1.getRow();
+                            var r2 = location2.getRow();
+                            var c1 = location1.getColumn();
+                            var c2 = location2.getColumn();
+                            var location = Coordinate.of(Math.min(r1, r2) + Math.abs(r1 - r2) * 2,
+                                                         Math.min(c1, c2) + Math.abs(c1 - c2) * 2);
+
+                            locations.put(locationName, location);
+                        } else {
+                            log.trace("Could not find {} and {}", otherLocationName1, otherLocationName2);
                             // Re-queue the line to be processed later
                             nextLinesToBeProcessed.offer(line);
                         }
@@ -186,7 +214,12 @@ public class Day07 {
                 }
             }
         }
+
+        log.debug("There are {} names at the end.", names.size());
+
+        log.debug("There are {} unresolved lines:\n{}", nextLinesToBeProcessed.size(), nextLinesToBeProcessed);
         return locations;
+
     }
 
 
@@ -199,9 +232,79 @@ public class Day07 {
      */
     private static Coordinate part2(final List<String> lines) {
 
+        // Replace the synonyms...
+        List<String> synonyms = new ArrayList<>();
+        String synonymPattern = "%s is +0,-0 from %s";
+
+        int lastLines = 0;
+
+        List<String> previousSynonyms = new ArrayList<>();
+
+        while (lastLines != lines.size()) {
+            lastLines = lines.size();
+
+            var translations = lines.stream()
+                                    .filter(l -> l.indexOf(" from ") > 0)
+                                    .map(line -> {
+                                        String[] coordinates = line.substring(line.indexOf("is ") + 3, line.indexOf(" from")).split(",");
+                                        var offset = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
+                                        return new Translation(line.substring(0, line.indexOf(' ')),
+                                                               line.substring(line.indexOf("from ") + 5),
+                                                               offset);
+                                    })
+                                    .toList();
+
+            for (var t1 : translations) {
+                var synonym = translations.stream()
+                                          .filter(t2 -> !t1.equals(t2) &&
+                                                        t1.distance.equals(t2.distance) &&
+                                                        (t1.name.equals(t2.name) || t1.otherName.equals(t2.otherName)))
+                                          .findAny();
+                synonym.ifPresent(s -> {
+                    if (t1.name.equals(s.name))
+                        synonyms.add(synonymPattern.formatted(t1.otherName, s.otherName));
+                    else
+                        synonyms.add(synonymPattern.formatted(t1.name, s.name));
+                });
+
+            }
+
+            var bisections = lines.stream()
+                                  .filter(l -> l.indexOf(" between ") > 0)
+                                  .map(line -> new Bisection(line.substring(0, line.indexOf(' ')),
+                                                             line.substring(line.indexOf("between ") + 8, line.indexOf(" and ")),
+                                                             line.substring(line.indexOf("and ") + 4)))
+                                  .toList();
+            for (var b1 : bisections) {
+                var synonym = bisections.stream()
+                                        .filter(b2 -> !b1.equals(b2) &&
+                                                      (b1.name.equals(b2.name) ||
+                                                       b1.otherName1.equals(b2.otherName1) ||
+                                                       b1.otherName2.equals(b2.otherName2)))
+                                        .findAny();
+                synonym.ifPresent(s -> {
+                    if (b1.name.equals(s.name) && b1.otherName1.equals(s.otherName1))
+                        synonyms.add(synonymPattern.formatted(b1.otherName2, s.otherName2));
+                    else if (b1.name.equals(s.name) && b1.otherName2.equals(s.otherName2))
+                        synonyms.add(synonymPattern.formatted(b1.otherName1, s.otherName1));
+                    else if (b1.otherName1.equals(s.otherName1) && b1.otherName2.equals(s.otherName2))
+                        synonyms.add(synonymPattern.formatted(b1.name, s.name));
+                });
+
+            }
+
+            synonyms.removeAll(previousSynonyms);
+            previousSynonyms.addAll(synonyms);
+
+            log.debug("Found {} new synonymns.", synonyms.size());
+
+            lines.addAll(synonyms);
+        }
+
         // Map of named points
         Map<String, Coordinate> locations = computeCoordinates(lines);
 
+        log.info("There are {} known locations.", locations.size());
         log.debug("These are the found locations:\n{}", locations);
 
         if (locations.containsKey("X")) {
@@ -233,5 +336,13 @@ public class Day07 {
 
         return null;
     }
+
+
+
+    record Translation(String name, String otherName, Coordinate distance) {
+    };
+
+    record Bisection(String name, String otherName1, String otherName2) {
+    };
 
 }
