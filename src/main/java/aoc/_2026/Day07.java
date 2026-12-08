@@ -99,6 +99,8 @@ public class Day07 {
                                  .map(line -> line.substring(0, line.indexOf(' ')))
                                  .collect(Collectors.toSet());
 
+        log.debug("There are {} names.", names.size());
+
         // Map of named points
         Map<String, Coordinate> locations = new HashMap<>();
 
@@ -111,11 +113,11 @@ public class Day07 {
             // Watch for no progress since the last pass
             if (lastTime == nextLinesToBeProcessed.size())
                 break;
-            
+
             lastTime = nextLinesToBeProcessed.size();
             linesToBeProcessed.addAll(nextLinesToBeProcessed);
             nextLinesToBeProcessed.clear();
-            
+
             // For each line
             while (!linesToBeProcessed.isEmpty()) {
 
@@ -124,7 +126,7 @@ public class Day07 {
 
                     // Named location
                     case String line when line.matches("[A-Z]+ is at [0-9,]+") -> {
-                        log.debug("Named location: {}", line);
+                        log.trace("Named location: {}", line);
                         String locationName = line.substring(0, line.indexOf(' '));
                         String[] coordinates = line.substring(line.indexOf("at ") + 3).split(",");
                         var location = Coordinate.of(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]));
@@ -202,27 +204,32 @@ public class Day07 {
 
         log.debug("These are the found locations:\n{}", locations);
 
-        int minRow = Integer.MAX_VALUE;
-        int minColumn = Integer.MAX_VALUE;
-        int maxRow = 0;
-        int maxColumn = 0;
-
-        for (Coordinate location : locations.values()) {
-            minRow = Math.min(minRow, location.getRow());
-            minColumn = Math.min(minColumn, location.getColumn());
-            maxRow = Math.max(maxRow, location.getRow());
-            maxColumn = Math.max(maxColumn, location.getColumn());
+        if (locations.containsKey("X")) {
+            log.info("Found it!");
+            return locations.get("X");
         }
 
-        log.atInfo().setMessage("The map would be contain {} locations and be from ({},{}) to ({},{}).")
-           //        .setMessage("Here is the map from ({},{}) to ({},{}):\n{}")
-           .addArgument(locations.size())
-           .addArgument(minRow)
-           .addArgument(minColumn)
-           .addArgument(maxRow)
-           .addArgument(maxColumn)
-           //           .addArgument(Coordinate.printMap(minRow, minColumn, maxRow, maxColumn, new HashSet<>(locations.values())))
-           .log();
+        //        int minRow = Integer.MAX_VALUE;
+        //        int minColumn = Integer.MAX_VALUE;
+        //        int maxRow = 0;
+        //        int maxColumn = 0;
+        //
+        //        for (Coordinate location : locations.values()) {
+        //            minRow = Math.min(minRow, location.getRow());
+        //            minColumn = Math.min(minColumn, location.getColumn());
+        //            maxRow = Math.max(maxRow, location.getRow());
+        //            maxColumn = Math.max(maxColumn, location.getColumn());
+        //        }
+        //
+        //        log.atInfo().setMessage("The map would be contain {} locations and be from ({},{}) to ({},{}).")
+        //           //        .setMessage("Here is the map from ({},{}) to ({},{}):\n{}")
+        //           .addArgument(locations.size())
+        //           .addArgument(minRow)
+        //           .addArgument(minColumn)
+        //           .addArgument(maxRow)
+        //           .addArgument(maxColumn)
+        //           //           .addArgument(Coordinate.printMap(minRow, minColumn, maxRow, maxColumn, new HashSet<>(locations.values())))
+        //           .log();
 
         return null;
     }
