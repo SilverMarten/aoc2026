@@ -1,10 +1,14 @@
 package aoc._2026;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Queue;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -58,12 +62,12 @@ public class Day05 {
         log.info(resultMessage, part1(lines));
 
         // PART 2
-        resultMessage = "{}";
+        resultMessage = "The sum of every number reachable in any number of button presses is: {}";
 
         log.info("Part 2:");
         log.setLevel(Level.DEBUG);
 
-        expectedTestResult = 1_234_567_890;
+        expectedTestResult = 35_332_647;
         testResult = part2(testLines);
 
         log.info("Should be {}", expectedTestResult);
@@ -97,7 +101,7 @@ public class Day05 {
         // Store the results
         Map<Long, String> results = new HashMap<>();
         // Memoize the state transitions ?
-        
+
         for (var button1 : buttons) {
             long state1 = button1.pressButton(0);
             results.putIfAbsent(state1, button1.toString());
@@ -130,16 +134,61 @@ public class Day05 {
 
 
     /**
+     * What is the sum of every number reachable in any number of button
+     * presses?
      * 
      * @param lines The lines read from the input.
      * @return The value calculated for part 2.
      */
     private static long part2(final List<String> lines) {
 
-        return -1;
+        // Parse the buttons
+        List<Button> buttons = Stream.of(lines.getFirst().split(" "))
+                                     .map(Button::new)
+                                     .toList();
+
+        // Save the known states
+        Set<Long> states = new HashSet<>();
+
+        Queue<Transition> transitionsToCheck = new ArrayDeque<>();
+        // Start the queue with something that will produce the 0 state.
+        transitionsToCheck.add(new Transition(0L, new Button("[0]")));
+
+        while (!transitionsToCheck.isEmpty()) {
+            var transition = transitionsToCheck.poll();
+
+            var newState = transition.execute();
+
+            // Only accept new states of 4 digits or fewer which have not already been found.
+            if (newState < 10_000 && states.add(newState)) {
+                // Add transitions from the new state for all button presses
+                buttons.stream()
+                       .map(b -> new Transition(newState, b))
+                       .forEach(transitionsToCheck::offer);
+            }
+        }
+
+        log.debug("Found {} states.", states.size());
+
+        return states.stream()
+                     .mapToLong(Long::longValue)
+                     .sum();
     }
 
 
+
+    /**
+     * Model a transition from one state based on a button press.
+     */
+    private record Transition(Long state, Button button) {
+
+        /**
+         * @return The new state when the button is pressed.
+         */
+        long execute() {
+            return this.button.pressButton(this.state);
+        }
+    }
 
     private static class Button {
 
