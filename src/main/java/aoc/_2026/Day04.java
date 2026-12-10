@@ -1,17 +1,14 @@
 package aoc._2026;
 
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Queue;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.slf4j.LoggerFactory;
 
 import aoc.FileUtils;
@@ -185,7 +182,7 @@ public class Day04 {
 
         // Join the lines into a single barcode
         var barcode = lines.stream().collect(Collectors.joining());
-
+        var barcodeLength = barcode.length();
         log.debug(barcode);
 
         BigInteger factorial = LongStream.rangeClosed(1, StringUtils.countMatches(barcode, "?"))
@@ -231,17 +228,17 @@ public class Day04 {
         }
         */
         // Nope
-
+        /*
         var barcodeLength = barcode.length();
         for (int instructions = 1; instructions < barcodeLength; instructions++) {
             String line = barcode.substring(0, instructions);
-
+        
             // Compare the characters one at a time
-//            if (barcodesMatch(line, barcode))
-//                return instructions;
-
+        //            if (barcodesMatch(line, barcode))
+        //                return instructions;
+        
             // Still have to do something about the question marks...
-
+        
             // Replace the Nth index of a question mark with a character and re-test it
             int questionMarks = StringUtils.countMatches(line, '?');
             int questionMarkIndex = 1;
@@ -250,10 +247,10 @@ public class Day04 {
             linesToTest.offer(line);
             while (!linesToTest.isEmpty()) {
                 var testLine = linesToTest.poll();
-
+        
                 // For each colour
                 for (int colourIndex = 0; colourIndex < colours.length(); colourIndex++) {
-
+        
                     // Replace the first question mark with the next colour
                     var replacedLine = testLine.replaceFirst("\\?", "" + colours.charAt(colourIndex));
                     if (barcodesMatch(replacedLine, barcode)) {
@@ -266,10 +263,39 @@ public class Day04 {
                             linesToTest.offer(replacedLine);
                         }
                     }
-
+        
                 }
-
+        
             }
+        }*/
+
+        // Really no
+
+        // How about checking every nth character to see if it's a single colour or a question mark?
+
+        for (int instructions = 1; instructions < barcodeLength; instructions++) {
+            int validInstructions = 0;
+            next_instruction:
+            // Check the offsets too
+            for (int offset = 0; offset < instructions; offset++) {
+                char foundColour = '?';
+                for (int i = 0; i + offset < barcodeLength; i += instructions) {
+                    char foundChar = barcode.charAt(i + offset);
+                    if (foundChar != '?') {
+                        // If this is the first colour we encounter, store it
+                        if (foundColour == '?')
+                            foundColour = foundChar;
+
+                        // If the found character doesn't match the colour, stop checking
+                        if (foundChar != foundColour)
+                            break next_instruction;
+                    }
+                }
+                validInstructions++;
+            }
+            // If they were all valid...
+            if (validInstructions == instructions)
+                return instructions;
         }
 
         return barcodeLength;
