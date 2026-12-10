@@ -10,6 +10,7 @@ import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -243,17 +244,39 @@ public final class Coordinate implements Comparable<Coordinate> {
      *         The coordinate range starts at 1 and increases.
      */
     public static Map<Coordinate, Character> mapCoordinates(List<String> lines, char blankSpace) {
+        return mapCoordinates(lines, blankSpace, (c1, c2) -> c2);
+    }
+
+
+
+    /**
+     * Create a map of the coordinates of non-blank characters, converted to
+     * some other type.
+     * 
+     * @param lines The lines to find and map the locations of non-blank
+     *            characters.
+     * @param blankSpace The character to be treated as a blank space.
+     * @param mappingFunction A {@link BiFunction} which converts the
+     *            coordinates and a character into a type which is stored in the
+     *            map.
+     * 
+     * @return A map of coordinates to the object found at those coordinates.
+     *         The coordinate range starts at 1 and increases.
+     */
+    public static <R> Map<Coordinate, R> mapCoordinates(List<String> lines, char blankSpace,
+                                                        BiFunction<Coordinate, Character, R> mappingFunction) {
 
         AtomicInteger row = new AtomicInteger(1);
 
-        Map<Coordinate, Character> coordinates = new HashMap<>();
+        Map<Coordinate, R> coordinates = new HashMap<>();
         lines.stream().forEachOrdered(line -> {
             BitSet chars = ArrayUtils.indexesOf(line.toCharArray(), blankSpace);
             // Use the length of the line, since the length of the BitSet is only the last
             // set bit, which might not be the end of the line.
             chars.flip(0, line.length());
             chars.stream()
-                 .forEach(c -> coordinates.put(Coordinate.of(row.get(), c + 1), line.charAt(c)));
+                 .forEach(c -> coordinates.compute(Coordinate.of(row.get(), c + 1),
+                                                   (k, v) -> mappingFunction.apply(k, line.charAt(c))));
 
             row.getAndIncrement();
         });
