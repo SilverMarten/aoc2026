@@ -1,13 +1,18 @@
 package aoc._2026;
 
+import java.util.ArrayDeque;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.Range;
 import org.slf4j.LoggerFactory;
 
 import aoc.Coordinate;
+import aoc.Direction;
 import aoc.FileUtils;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -89,9 +94,70 @@ public class Day09 {
         var map = Coordinate.mapCoordinates(lines, '.', Trace::new);
         var rows = lines.size();
         var columns = lines.getFirst().length();
+        var rowRange = Range.of(1, rows);
+        var columnRange = Range.of(1, columns);
 
         log.atDebug()
            .setMessage("The map:\n{}")
+           .addArgument(Coordinate.printMap(rows, columns, map, t -> t.type.character))
+           .log();
+
+        Queue<Trace> tracesToCheck = new ArrayDeque<>();
+        tracesToCheck.addAll(map.values());
+
+        // Check the orthogonal neighbours of all known traces
+        while (!tracesToCheck.isEmpty()) {
+            Trace trace = tracesToCheck.poll();
+
+            var coordinates = trace.coordinates.findOrthogonalAdjacent()
+                                               .stream()
+                                               .filter(c -> !map.containsKey(c) &&
+                                                            rowRange.contains(c.getRow()) &&
+                                                            columnRange.contains(c.getColumn()))
+                                               .toList();
+
+            for (Coordinate neighbour : coordinates) {
+                if (map.containsKey(neighbour))
+                    continue;
+
+                Trace newTrace = null;
+                var emptySpaces = neighbour.findOrthogonalAdjacent().stream()
+                                           .filter(c -> !map.containsKey(c) &&
+                                                        rowRange.contains(c.getRow()) &&
+                                                        columnRange.contains(c.getColumn()))
+                                           .toList();
+
+                var traceSpaces = neighbour.findOrthogonalAdjacent().stream()
+                                           .filter(c -> map.containsKey(c) && map.get(c).canConnectTo(neighbour))
+                                           .toList();
+
+                // If there are only two open spaces, connect them
+                if (emptySpaces.size() == 2 && traceSpaces.isEmpty()) {
+                    newTrace = Trace.connect(neighbour, emptySpaces.get(0), emptySpaces.get(1));
+                }
+                // If there are exactly two traces which can be connected to, connect them
+                else if (traceSpaces.size() == 2) {
+                    newTrace = Trace.connect(neighbour, traceSpaces.get(0), traceSpaces.get(1));
+
+                }
+
+                // If there is exactly one open space and one trace which can be connected to, connect them
+                else if (emptySpaces.size() == 1 && traceSpaces.size() == 1) {
+                    newTrace = Trace.connect(neighbour, emptySpaces.get(0), traceSpaces.get(0));
+                }
+
+                // Add any new traces to the queue to be checked
+                if (newTrace != null) {
+                    log.debug("Adding a {} to {}.", newTrace, neighbour);
+                    map.put(neighbour, newTrace);
+                    tracesToCheck.offer(newTrace);
+                }
+
+            }
+        }
+
+        log.atDebug()
+           .setMessage("Final map:\n{}")
            .addArgument(Coordinate.printMap(rows, columns, map, t -> t.type.character))
            .log();
 
@@ -117,9 +183,6 @@ public class Day09 {
      */
     private static class Trace {
 
-        /** The original character. */
-        private final char character;
-
         /** The location on the circuit board. */
         private final Coordinate coordinates;
 
@@ -130,7 +193,6 @@ public class Day09 {
 
         Trace(Coordinate coordinates, char character) {
             this.coordinates = coordinates;
-            this.character = character;
             this.type = Type.MAP.get(character);
         }
 
@@ -140,14 +202,94 @@ public class Day09 {
          * @return The number of milliseconds required to print this trace.
          */
         long getCost() {
-            return this.type.printTime * (this.coordinates.getRow() - 1 + 1000L * (this.coordinates.getColumn() - 1));
+            return this.type.printTime * (this.coordinates.getRow() + 1000L * (this.coordinates.getColumn() - 1));
+        }
+
+
+
+        /**
+         * @param neighbour The coordinates of the neighbouring location
+         * @return <code>true</code> if this trace can connect to that location,
+         *         <code>false</code> otherwise.
+         */
+        boolean canConnectTo(Coordinate neighbour) {
+            // The # doesn't connect to anything.
+            if (this.type == Type.HASH)
+                return false;
+
+            return switch (this.coordinates.orthogonalDirectionTo(neighbour)) {
+                case UP -> Type.UP.contains(this.type);
+                case DOWN -> Type.DOWN.contains(this.type);
+                case LEFT -> Type.LEFT.contains(this.type);
+                case RIGHT -> Type.RIGHT.contains(this.type);
+                case null -> false;
+                default -> false;
+            };
+
+        }
+
+
+
+        /**
+         * Create a new trace that connects the two locations.
+         * 
+         * @param coordinates The location for the new trace.
+         * @param c1 One location to connect to the other.
+         * @param c2 One location to connect to the other.
+         * @return A new {@link Trace} connecting the two given traces, if it is
+         *         possible to connect them; <code>null</code> otherwise.
+         */
+        static Trace connect(Coordinate coordinates, Coordinate c1, Coordinate c2) {
+            var direction1 = c1.orthogonalDirectionTo(coordinates);
+            var direction2 = c2.orthogonalDirectionTo(coordinates);
+
+            Type type = switch (direction1) {
+                case UP -> {
+                    yield switch (direction2) {
+                        case UP -> null;
+                        case DOWN -> Type.BAR;
+                        case LEFT -> Type.EFF;
+                        case RIGHT -> Type.SEVEN;
+                        default -> null;
+                    };
+                }
+                case DOWN -> {
+                    yield switch (direction2) {
+                        case UP -> Type.BAR;
+                        case DOWN -> null;
+                        case LEFT -> Type.ELL;
+                        case RIGHT -> Type.JAY;
+                        default -> null;
+                    };
+                }
+                case LEFT -> {
+                    yield switch (direction2) {
+                        case UP -> Type.EFF;
+                        case DOWN -> Type.ELL;
+                        case LEFT -> null;
+                        case RIGHT -> Type.LINE;
+                        default -> null;
+                    };
+                }
+                case RIGHT -> {
+                    yield switch (direction2) {
+                        case UP -> Type.SEVEN;
+                        case DOWN -> Type.JAY;
+                        case LEFT -> Type.LINE;
+                        case RIGHT -> null;
+                        default -> null;
+                    };
+                }
+                default -> null;
+            };
+            return new Trace(coordinates, type.character);
         }
 
 
 
         @Override
         public String toString() {
-            return String.valueOf(character);
+            return String.valueOf(type.character);
         }
 
 
@@ -164,6 +306,14 @@ public class Day09 {
             HASH('#', 0);
 
 
+
+            static final EnumSet<Type> UP = EnumSet.of(BAR, ELL, JAY);
+
+            static final EnumSet<Type> DOWN = EnumSet.of(BAR, SEVEN, EFF);
+
+            static final EnumSet<Type> LEFT = EnumSet.of(LINE, SEVEN, JAY);
+
+            static final EnumSet<Type> RIGHT = EnumSet.of(LINE, EFF, ELL);
 
             static final Map<Character, Type> MAP = Stream.of(Type.values()).collect(Collectors.toMap(t -> t.character, t -> t));
 
