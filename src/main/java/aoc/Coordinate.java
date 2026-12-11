@@ -133,6 +133,30 @@ public final class Coordinate implements Comparable<Coordinate> {
 
 
     /**
+     * If the two coordinates are in the same row or column, return the
+     * direction to the other coordinate.
+     * 
+     * @param otherCoordinate The other coordinate to find the direction to.
+     * @return A {@link Direction} indicating which way, in the same row or
+     *         column, the other coordinate is found. If the coordinates do not
+     *         share a row or column, or represent the same location, this
+     *         method returns <code>null</code>.
+     */
+    public Direction orthogonalDirectionTo(Coordinate otherCoordinate) {
+        var rowDifference = this.row - otherCoordinate.row;
+        var columnDifference = this.column - otherCoordinate.column;
+
+        if (rowDifference == 0 && columnDifference != 0) {
+            return columnDifference > 0 ? Direction.LEFT : Direction.RIGHT;
+        } else if (rowDifference != 0 && columnDifference == 0) {
+            return rowDifference > 0 ? Direction.UP : Direction.DOWN;
+        }
+        return null;
+    }
+
+
+
+    /**
      * Return the pre-generated hashCode for this Coordinate.
      */
     @Override
