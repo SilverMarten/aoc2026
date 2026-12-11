@@ -1,6 +1,7 @@
 package aoc._2026;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +13,6 @@ import org.apache.commons.lang3.Range;
 import org.slf4j.LoggerFactory;
 
 import aoc.Coordinate;
-import aoc.Direction;
 import aoc.FileUtils;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -31,6 +31,8 @@ public class Day09 {
     private static final String INPUT_TXT = "input/Day09.txt";
 
     private static final String TEST_INPUT_TXT = "testInput/Day09.txt";
+
+    private static final String TEST_INPUT_2_TXT = "testInput/Day09-2.txt";
 
 
 
@@ -53,6 +55,17 @@ public class Day09 {
         if (testResult != expectedTestResult)
             log.error("The test result doesn't match the expected value.");
 
+        // Read the second test file
+        testLines = FileUtils.readFile(TEST_INPUT_2_TXT);
+
+        expectedTestResult = 1_853_455;
+        testResult = part1(testLines);
+
+        log.info("Should be {}", expectedTestResult);
+        log.info(resultMessage, testResult);
+
+        if (testResult != expectedTestResult)
+            log.error("The test result doesn't match the expected value.");
         log.setLevel(Level.INFO);
 
         // Read the real file
@@ -102,55 +115,49 @@ public class Day09 {
            .addArgument(Coordinate.printMap(rows, columns, map, t -> t.type.character))
            .log();
 
-        Queue<Trace> tracesToCheck = new ArrayDeque<>();
-        tracesToCheck.addAll(map.values());
+        Queue<Coordinate> coordinatesToCheck = new ArrayDeque<>();
+        coordinatesToCheck.addAll(map.keySet());
+
+        // First check the corners
+        for (Coordinate corner : Arrays.asList(Coordinate.of(1, 1),
+                                               Coordinate.of(1, columns),
+                                               Coordinate.of(rows, 1),
+                                               Coordinate.of(rows, columns))) {
+            if (map.containsKey(corner))
+                continue;
+
+            Trace newTrace = checkForConnection(map, rowRange, columnRange, corner);
+
+            // Add any new traces to the queue to be checked
+            if (newTrace != null) {
+                log.debug("Adding a {} to {}.", newTrace, corner);
+                map.put(corner, newTrace);
+                coordinatesToCheck.offer(newTrace.coordinates);
+            }
+        }
 
         // Check the orthogonal neighbours of all known traces
-        while (!tracesToCheck.isEmpty()) {
-            Trace trace = tracesToCheck.poll();
+        while (!coordinatesToCheck.isEmpty()) {
+            Coordinate startingPoint = coordinatesToCheck.poll();
 
-            var coordinates = trace.coordinates.findOrthogonalAdjacent()
-                                               .stream()
-                                               .filter(c -> !map.containsKey(c) &&
-                                                            rowRange.contains(c.getRow()) &&
-                                                            columnRange.contains(c.getColumn()))
-                                               .toList();
-
-            for (Coordinate neighbour : coordinates) {
-                if (map.containsKey(neighbour))
-                    continue;
-
-                Trace newTrace = null;
-                var emptySpaces = neighbour.findOrthogonalAdjacent().stream()
+            var coordinates = startingPoint.findOrthogonalAdjacent()
+                                           .stream()
                                            .filter(c -> !map.containsKey(c) &&
                                                         rowRange.contains(c.getRow()) &&
                                                         columnRange.contains(c.getColumn()))
                                            .toList();
 
-                var traceSpaces = neighbour.findOrthogonalAdjacent().stream()
-                                           .filter(c -> map.containsKey(c) && map.get(c).canConnectTo(neighbour))
-                                           .toList();
+            for (Coordinate neighbour : coordinates) {
+                if (map.containsKey(neighbour))
+                    continue;
 
-                // If there are only two open spaces, connect them
-                if (emptySpaces.size() == 2 && traceSpaces.isEmpty()) {
-                    newTrace = Trace.connect(neighbour, emptySpaces.get(0), emptySpaces.get(1));
-                }
-                // If there are exactly two traces which can be connected to, connect them
-                else if (traceSpaces.size() == 2) {
-                    newTrace = Trace.connect(neighbour, traceSpaces.get(0), traceSpaces.get(1));
-
-                }
-
-                // If there is exactly one open space and one trace which can be connected to, connect them
-                else if (emptySpaces.size() == 1 && traceSpaces.size() == 1) {
-                    newTrace = Trace.connect(neighbour, emptySpaces.get(0), traceSpaces.get(0));
-                }
+                Trace newTrace = checkForConnection(map, rowRange, columnRange, neighbour);
 
                 // Add any new traces to the queue to be checked
                 if (newTrace != null) {
                     log.debug("Adding a {} to {}.", newTrace, neighbour);
                     map.put(neighbour, newTrace);
-                    tracesToCheck.offer(newTrace);
+                    coordinatesToCheck.offer(newTrace.coordinates);
                 }
 
             }
@@ -162,6 +169,38 @@ public class Day09 {
            .log();
 
         return map.values().stream().mapToLong(Trace::getCost).sum();
+    }
+
+
+
+    private static Trace checkForConnection(Map<Coordinate, Trace> map, Range<Integer> rowRange, Range<Integer> columnRange,
+                                            Coordinate neighbour) {
+        Trace newTrace = null;
+        var emptySpaces = neighbour.findOrthogonalAdjacent().stream()
+                                   .filter(c -> !map.containsKey(c) &&
+                                                rowRange.contains(c.getRow()) &&
+                                                columnRange.contains(c.getColumn()))
+                                   .toList();
+
+        var traceSpaces = neighbour.findOrthogonalAdjacent().stream()
+                                   .filter(c -> map.containsKey(c) && map.get(c).canConnectTo(neighbour))
+                                   .toList();
+
+        // If there are only two open spaces, connect them
+        if (emptySpaces.size() == 2 && traceSpaces.isEmpty()) {
+            newTrace = Trace.connect(neighbour, emptySpaces.get(0), emptySpaces.get(1));
+        }
+        // If there are exactly two traces which can be connected to, connect them
+        else if (traceSpaces.size() == 2) {
+            newTrace = Trace.connect(neighbour, traceSpaces.get(0), traceSpaces.get(1));
+
+        }
+
+        // If there is exactly one open space and one trace which can be connected to, connect them
+        else if (emptySpaces.size() == 1 && traceSpaces.size() == 1) {
+            newTrace = Trace.connect(neighbour, emptySpaces.get(0), traceSpaces.get(0));
+        }
+        return newTrace;
     }
 
 
